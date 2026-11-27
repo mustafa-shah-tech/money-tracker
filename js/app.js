@@ -1069,6 +1069,7 @@
         updated_at: now
       };
 
+      showToast('Business profile saved.');
       openApp();
     } catch (err) {
       el.setupFormError.textContent = err.message || 'Failed to save setup.';
