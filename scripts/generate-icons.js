@@ -310,8 +310,8 @@ const generatorHtml = `<!DOCTYPE html>
 </body>
 </html>`;
 
-fs.writeFileSync(path.join(ICONS_DIR, 'generate-icons.html'), generatorHtml, 'utf8');
-console.log('Generated icons/generate-icons.html');
+fs.writeFileSync(path.join(__dirname, 'generate-icons.html'), generatorHtml, 'utf8');
+console.log('Generated scripts/generate-icons.html');
 
 // 4. Pure Node.js PNG Rasterizer with Zlib
 // CRC32 table
@@ -344,12 +344,55 @@ function makeChunk(type, data) {
 }
 
 function createPng(width, height, rgbaBuffer) {
-  const rowLen = 1 + width * 4;
+  const bpp = 4;
+  const stride = width * bpp;
+  const rowLen = 1 + stride;
   const rawData = Buffer.alloc(rowLen * height);
+  const candidates = [Buffer.alloc(stride), Buffer.alloc(stride), Buffer.alloc(stride), Buffer.alloc(stride), Buffer.alloc(stride)];
+
   for (let y = 0; y < height; y++) {
-    rawData[y * rowLen] = 0; // Filter: None
-    rgbaBuffer.copy(rawData, y * rowLen + 1, y * width * 4, (y + 1) * width * 4);
+    const rowStart = y * stride;
+    const prevStart = (y - 1) * stride;
+
+    let bestFilter = 0;
+    let bestScore = Infinity;
+
+    for (let f = 0; f <= 4; f++) {
+      const cand = candidates[f];
+      let score = 0;
+      for (let x = 0; x < stride; x++) {
+        const cur = rgbaBuffer[rowStart + x];
+        const a = x >= bpp ? rgbaBuffer[rowStart + x - bpp] : 0;
+        const b = y > 0 ? rgbaBuffer[prevStart + x] : 0;
+        const c = (x >= bpp && y > 0) ? rgbaBuffer[prevStart + x - bpp] : 0;
+
+        let pred = 0;
+        if (f === 1) pred = a;
+        else if (f === 2) pred = b;
+        else if (f === 3) pred = (a + b) >> 1;
+        else if (f === 4) {
+          const p = a + b - c;
+          const pa = Math.abs(p - a);
+          const pb = Math.abs(p - b);
+          const pc = Math.abs(p - c);
+          pred = (pa <= pb && pa <= pc) ? a : (pb <= pc ? b : c);
+        }
+
+        const val = (cur - pred) & 0xFF;
+        cand[x] = val;
+        score += val < 128 ? val : 256 - val;
+      }
+      if (score < bestScore) {
+        bestScore = score;
+        bestFilter = f;
+      }
+    }
+
+    const outOffset = y * rowLen;
+    rawData[outOffset] = bestFilter;
+    candidates[bestFilter].copy(rawData, outOffset + 1);
   }
+
   const deflated = zlib.deflateSync(rawData, { level: 9 });
   const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
