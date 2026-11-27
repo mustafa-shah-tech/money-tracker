@@ -44,8 +44,24 @@ const server = http.createServer((req, res) => {
 
   fs.stat(safePath, (err, stats) => {
     if (err || !stats.isFile()) {
-      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('File Not Found');
+      const notFoundPath = path.join(ROOT, '404.html');
+      fs.readFile(notFoundPath, (nfErr, nfData) => {
+        if (nfErr) {
+          res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+          res.end('File Not Found');
+          return;
+        }
+        res.writeHead(404, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Content-Length': nfData.length,
+          'Cache-Control': 'no-cache'
+        });
+        if (req.method === 'HEAD') {
+          res.end();
+          return;
+        }
+        res.end(nfData);
+      });
       return;
     }
 
