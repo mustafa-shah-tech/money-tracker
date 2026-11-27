@@ -3,7 +3,7 @@ const path = require('node:path');
 const zlib = require('node:zlib');
 const { execFileSync } = require('node:child_process');
 
-const ICONS_DIR = path.join(__dirname, 'icons');
+const ICONS_DIR = path.join(__dirname, '..', 'assets', 'icons');
 if (!fs.existsSync(ICONS_DIR)) {
   fs.mkdirSync(ICONS_DIR, { recursive: true });
 }
@@ -562,7 +562,7 @@ for (const item of pngSizes) {
 }
 
 // Write apple-touch-icon.png and favicon.ico in root as well for maximum browser compatibility
-fs.copyFileSync(path.join(ICONS_DIR, 'apple-touch-icon.png'), path.join(__dirname, 'apple-touch-icon.png'));
-fs.copyFileSync(path.join(ICONS_DIR, 'favicon.png'), path.join(__dirname, 'favicon.ico'));
+fs.copyFileSync(path.join(ICONS_DIR, 'apple-touch-icon.png'), path.join(__dirname, '..', 'apple-touch-icon.png'));
+fs.copyFileSync(path.join(ICONS_DIR, 'favicon.png'), path.join(__dirname, '..', 'favicon.ico'));
 
 console.log('All icons generated successfully!');
