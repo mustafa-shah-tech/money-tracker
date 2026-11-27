@@ -1218,6 +1218,15 @@
   });
 
   // --- Screen Navigation ---
+  const headerHomeLink = document.getElementById('header-home-link');
+  if (headerHomeLink) {
+    headerHomeLink.addEventListener('click', (e) => {
+      e.preventDefault();
+      switchScreen('income');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
   el.navItems.forEach(item => {
     item.addEventListener('click', () => {
       const target = item.dataset.target;
