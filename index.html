@@ -7,6 +7,7 @@
   <meta http-equiv="Content-Security-Policy"
     content="default-src 'self'; connect-src 'self' https://shtuskajyplhqtjmlnhd.supabase.co; style-src 'self'; script-src 'self'; img-src 'self' data:; manifest-src 'self';">
   <title>Lab Money Tracker</title>
+  <meta name="description" content="Track daily lab income, itemized expenses, and net profit summaries on mobile with Lab Money Tracker.">
 
   <!-- Web App Manifest -->
   <link rel="manifest" href="manifest.json">
@@ -69,7 +70,7 @@
           <div class="form-group">
             <label for="login-email">Email</label>
             <input type="email" id="login-email" name="email" autocomplete="username" required
-              placeholder="lab@example.com">
+              placeholder="Enter your email">
             <div id="login-email-error" class="field-error hidden" role="alert"></div>
           </div>
 
@@ -109,7 +110,7 @@
           <div class="form-group">
             <label for="signup-email">Email</label>
             <input type="email" id="signup-email" name="email" autocomplete="username" required
-              placeholder="lab@example.com">
+              placeholder="Enter your email">
             <div id="signup-email-error" class="field-error hidden" role="alert"></div>
           </div>
 
@@ -174,7 +175,7 @@
           <div class="form-group">
             <label for="forgot-email">Email</label>
             <input type="email" id="forgot-email" name="email" autocomplete="email" required
-              placeholder="lab@example.com">
+              placeholder="Enter your email">
             <div id="forgot-email-error" class="field-error hidden" role="alert"></div>
           </div>
 
@@ -222,9 +223,12 @@
 
       <!-- Auth Footer -->
       <footer class="auth-footer">
-        <a href="pages/terms.html">Terms</a>
-        <span aria-hidden="true">•</span>
-        <a href="pages/privacy.html">Privacy Policy</a>
+        <div class="footer-links">
+          <a href="pages/terms.html">Terms</a>
+          <span aria-hidden="true">•</span>
+          <a href="pages/privacy.html">Privacy Policy</a>
+        </div>
+        <p class="footer-copyright">&copy; <span class="copyright-year">2026</span> Lab Money Tracker</p>
       </footer>
     </div>
   </main>
@@ -689,6 +693,7 @@
           <span aria-hidden="true">•</span>
           <a href="pages/privacy.html">Privacy Policy</a>
         </div>
+        <p class="footer-copyright">&copy; <span class="copyright-year">2026</span> Lab Money Tracker</p>
       </footer>
     </main>
 

@@ -3129,6 +3129,10 @@
 
   // --- Initial Setup on DOM Ready ---
   document.addEventListener('DOMContentLoaded', () => {
+    const currentYear = String(new Date().getFullYear());
+    document.querySelectorAll('.copyright-year').forEach(node => {
+      node.textContent = currentYear;
+    });
     updateOnlineStatus();
     updateBreakdownCalculation();
     initAuth();

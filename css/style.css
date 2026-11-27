@@ -2311,6 +2311,12 @@ select:disabled {
   gap: 10px;
 }
 
+.footer-copyright {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
 .footer-links a, .auth-footer a {
   color: var(--text-muted);
   text-decoration: none;
