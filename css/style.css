@@ -152,6 +152,7 @@ html, body {
   padding: 0;
   width: 100%;
   height: 100%;
+  overflow-x: clip;
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
   -webkit-text-size-adjust: 100%;
@@ -320,11 +321,20 @@ label,
   font-size: 17px;
   color: var(--primary);
   white-space: nowrap;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-decoration: none;
+}
+
+.header-brand svg {
   flex-shrink: 0;
 }
 
 .brand-text {
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .header-actions {
@@ -2352,6 +2362,16 @@ select:disabled {
 
 .legal-card {
   padding: 24px;
+}
+
+@media (max-width: 480px) {
+  .legal-card {
+    padding: 18px;
+  }
+}
+
+.legal-page .app-footer {
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
 }
 
 .legal-title {
