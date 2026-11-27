@@ -3,8 +3,27 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://shtuskajyplhqtjmlnhd.supabase.co; style-src 'self'; script-src 'self'; img-src 'self' data:;">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://shtuskajyplhqtjmlnhd.supabase.co; style-src 'self'; script-src 'self'; img-src 'self' data:; manifest-src 'self';">
   <title>Lab Money Tracker</title>
+  
+  <!-- Web App Manifest -->
+  <link rel="manifest" href="manifest.json">
+  
+  <!-- Theme Color for light & dark mobile browser chrome -->
+  <meta name="theme-color" content="#1E40AF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0F172A" media="(prefers-color-scheme: dark)">
+
+  <!-- iOS Safari PWA & Mobile Web App Meta -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MoneyTracker">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="icons/icon-192.png">
+
+  <!-- Favicon & Icons -->
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -358,7 +377,13 @@
             <input type="hidden" id="income-edit-id" value="">
             
             <div class="form-group">
-              <label for="income-date">Date</label>
+              <div class="field-header">
+                <label for="income-date">Date</label>
+                <div class="date-chips" role="group" aria-label="Quick date selection">
+                  <button type="button" class="date-chip" data-for="income" data-offset="0">Today</button>
+                  <button type="button" class="date-chip" data-for="income" data-offset="1">Yesterday</button>
+                </div>
+              </div>
               <input type="date" id="income-date" required>
               <div id="income-date-error" class="field-error hidden" role="alert"></div>
             </div>
@@ -390,11 +415,31 @@
 
         <div class="entries-section">
           <h3 class="entries-header">Saved Income</h3>
+          <div class="search-bar">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" id="income-search" class="search-input" placeholder="Search income by note or amount..." aria-label="Search income" autocomplete="off">
+            <button type="button" id="income-search-clear" class="search-clear-btn hidden" aria-label="Clear income search">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
           <div id="income-skeleton" class="skeleton-container hidden">
             <div class="skeleton-card"></div>
             <div class="skeleton-card"></div>
           </div>
           <div id="income-empty" class="empty-state hidden">No income entries recorded yet.</div>
+          <div id="income-search-empty" class="empty-state empty-state-search hidden">
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <span>No income matches your search.</span>
+          </div>
           <div id="income-list" class="entries-list"></div>
         </div>
       </section>
@@ -407,7 +452,13 @@
             <input type="hidden" id="expense-edit-id" value="">
 
             <div class="form-group">
-              <label for="expense-date">Date</label>
+              <div class="field-header">
+                <label for="expense-date">Date</label>
+                <div class="date-chips" role="group" aria-label="Quick date selection">
+                  <button type="button" class="date-chip" data-for="expense" data-offset="0">Today</button>
+                  <button type="button" class="date-chip" data-for="expense" data-offset="1">Yesterday</button>
+                </div>
+              </div>
               <input type="date" id="expense-date" required>
               <div id="expense-date-error" class="field-error hidden" role="alert"></div>
             </div>
@@ -426,13 +477,21 @@
               </div>
               <div id="breakdown-items-list" class="breakdown-items-list"></div>
               
-              <button type="button" id="add-breakdown-line-btn" class="btn btn-secondary btn-sm btn-add-line">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <line x1="12" y1="5" x2="12" y2="19"></line>
-                  <line x1="5" y1="12" x2="19" y2="12"></line>
-                </svg>
-                <span>Add breakdown line</span>
-              </button>
+              <div class="breakdown-actions">
+                <button type="button" id="add-breakdown-line-btn" class="btn btn-secondary btn-sm btn-add-line">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                  </svg>
+                  <span>Add breakdown line</span>
+                </button>
+                <button type="button" id="btn-allocate-remaining" class="btn btn-secondary btn-sm btn-allocate-remaining" disabled>
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polyline>
+                  </svg>
+                  <span>Auto-allocate remaining</span>
+                </button>
+              </div>
               <div id="breakdown-error" class="field-error hidden" role="alert"></div>
             </div>
 
@@ -452,11 +511,31 @@
 
         <div class="entries-section">
           <h3 class="entries-header">Saved Expenses</h3>
+          <div class="search-bar">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" id="expense-search" class="search-input" placeholder="Search expenses by note, item or amount..." aria-label="Search expenses" autocomplete="off">
+            <button type="button" id="expense-search-clear" class="search-clear-btn hidden" aria-label="Clear expense search">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
           <div id="expense-skeleton" class="skeleton-container hidden">
             <div class="skeleton-card"></div>
             <div class="skeleton-card"></div>
           </div>
           <div id="expense-empty" class="empty-state hidden">No expense entries recorded yet.</div>
+          <div id="expense-search-empty" class="empty-state empty-state-search hidden">
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <span>No expenses match your search.</span>
+          </div>
           <div id="expense-list" class="entries-list"></div>
         </div>
       </section>
@@ -472,19 +551,36 @@
           <button type="button" class="segment-btn" role="tab" aria-selected="false" data-period="yearly">Yearly</button>
         </div>
 
-        <!-- Period Pickers -->
+        <!-- Period Pickers & Stepper Navigation -->
         <div class="picker-container">
-          <div id="picker-daily-wrapper" class="picker-wrapper">
-            <label for="summary-date">Select Day</label>
-            <input type="date" id="summary-date">
-          </div>
-          <div id="picker-monthly-wrapper" class="picker-wrapper hidden">
-            <label for="summary-month">Select Month</label>
-            <input type="month" id="summary-month">
-          </div>
-          <div id="picker-yearly-wrapper" class="picker-wrapper hidden">
-            <label for="summary-year">Select Year</label>
-            <input type="number" id="summary-year" min="2000" max="2100" step="1">
+          <div class="picker-stepper-row">
+            <button type="button" id="summary-prev-btn" class="stepper-btn" aria-label="Previous period">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="15 18 9 12 15 6"></polyline>
+              </svg>
+            </button>
+            <div class="picker-inputs-wrapper">
+              <div id="picker-daily-wrapper" class="picker-wrapper">
+                <label for="summary-date" class="sr-only">Select Day</label>
+                <input type="date" id="summary-date" aria-label="Select Day">
+              </div>
+              <div id="picker-monthly-wrapper" class="picker-wrapper hidden">
+                <label for="summary-month" class="sr-only">Select Month</label>
+                <input type="month" id="summary-month" aria-label="Select Month">
+              </div>
+              <div id="picker-yearly-wrapper" class="picker-wrapper hidden">
+                <label for="summary-year" class="sr-only">Select Year</label>
+                <input type="number" id="summary-year" min="2000" max="2100" step="1" aria-label="Select Year">
+              </div>
+            </div>
+            <button type="button" id="summary-next-btn" class="stepper-btn" aria-label="Next period">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </button>
+            <button type="button" id="summary-today-btn" class="stepper-today-btn">
+              Today
+            </button>
           </div>
         </div>
 
@@ -501,10 +597,43 @@
           </div>
 
           <div id="card-profit" class="card card-summary card-summary-profit">
-            <div class="card-summary-label">Net Profit</div>
+            <div class="card-profit-header">
+              <div class="card-summary-label">Net Profit</div>
+              <span id="sum-margin" class="summary-margin-pill margin-neutral">0.0% Margin</span>
+            </div>
             <div id="sum-profit" class="card-summary-value profit-positive">+0.00</div>
           </div>
         </div>
+
+        <!-- Income vs Expense Ratio Bar -->
+        <div class="summary-ratio-container">
+          <div class="summary-ratio-meta">
+            <div class="ratio-meta-item">
+              <span class="ratio-indicator-dot dot-income" aria-hidden="true"></span>
+              <span class="ratio-meta-label">Income:</span>
+              <span id="ratio-income-pct" class="ratio-meta-val">0%</span>
+            </div>
+            <div class="ratio-meta-item">
+              <span class="ratio-indicator-dot dot-expense" aria-hidden="true"></span>
+              <span class="ratio-meta-label">Expense:</span>
+              <span id="ratio-expense-pct" class="ratio-meta-val">0%</span>
+            </div>
+          </div>
+          <div id="summary-ratio-bar" class="summary-ratio-bar" role="progressbar" aria-label="Income vs Expense ratio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div id="ratio-bar-income" class="stat-bar-fill ratio-fill-income" style="width: 0%;"></div>
+            <div id="ratio-bar-expense" class="stat-bar-fill ratio-fill-expense" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <!-- Period Itemized Breakdown Section -->
+        <section id="summary-breakdown-section" class="summary-breakdown-card">
+          <div class="breakdown-card-header">
+            <h3 class="breakdown-card-title">Expense Breakdown</h3>
+            <span id="summary-breakdown-count" class="breakdown-count-badge">0 items</span>
+          </div>
+          <div id="summary-breakdown-empty" class="empty-state empty-state-sm">No itemized expenses for this period.</div>
+          <div id="summary-breakdown-list" class="summary-breakdown-list"></div>
+        </section>
       </section>
 
       <!-- App Footer Links -->

@@ -4,3 +4,4 @@
 - No secrets in this project. Only the Supabase project URL and the public (publishable) key may appear, in config.js. Never an admin, service role, or secret key. Never a password, never in any file.
 - Never print or log tokens or passwords.
 - The app is multi-user (anyone can sign up with email), every row is owned by its user_id, and rules about "one owner user" no longer apply.
+- Every time changes are made, commit and push to GitHub (`origin`) with a version bump (commit message + git tag) and detailed summary of changes.

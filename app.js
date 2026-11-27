@@ -16,6 +16,9 @@
     income: [],
     expenses: [],
     expenseItems: [],
+    incomeSearchQuery: '',
+    expenseSearchQuery: '',
+    highlightedId: null,
     isOffline: !navigator.onLine,
     isSubmitting: false,
     deleteTarget: null // { type: 'income' | 'expense', item: object }
@@ -137,8 +140,11 @@
     incomeFormError: document.getElementById('income-form-error'),
     incomeSubmitBtn: document.getElementById('income-submit-btn'),
     incomeCancelBtn: document.getElementById('income-cancel-btn'),
+    incomeSearch: document.getElementById('income-search'),
+    incomeSearchClear: document.getElementById('income-search-clear'),
     incomeSkeleton: document.getElementById('income-skeleton'),
     incomeEmpty: document.getElementById('income-empty'),
+    incomeSearchEmpty: document.getElementById('income-search-empty'),
     incomeList: document.getElementById('income-list'),
 
     // Expense Form & List
@@ -155,9 +161,13 @@
     breakdownHelper: document.getElementById('breakdown-helper'),
     breakdownItemsList: document.getElementById('breakdown-items-list'),
     addBreakdownLineBtn: document.getElementById('add-breakdown-line-btn'),
+    btnAllocateRemaining: document.getElementById('btn-allocate-remaining'),
     breakdownError: document.getElementById('breakdown-error'),
+    expenseSearch: document.getElementById('expense-search'),
+    expenseSearchClear: document.getElementById('expense-search-clear'),
     expenseSkeleton: document.getElementById('expense-skeleton'),
     expenseEmpty: document.getElementById('expense-empty'),
+    expenseSearchEmpty: document.getElementById('expense-search-empty'),
     expenseList: document.getElementById('expense-list'),
 
     // Summary Screen
@@ -168,10 +178,23 @@
     summaryDate: document.getElementById('summary-date'),
     summaryMonth: document.getElementById('summary-month'),
     summaryYear: document.getElementById('summary-year'),
+    summaryPrevBtn: document.getElementById('summary-prev-btn'),
+    summaryTodayBtn: document.getElementById('summary-today-btn'),
+    summaryNextBtn: document.getElementById('summary-next-btn'),
     sumIncome: document.getElementById('sum-income'),
     sumExpense: document.getElementById('sum-expense'),
     cardProfit: document.getElementById('card-profit'),
     sumProfit: document.getElementById('sum-profit'),
+    sumMargin: document.getElementById('sum-margin'),
+    summaryRatioBar: document.getElementById('summary-ratio-bar'),
+    ratioBarIncome: document.getElementById('ratio-bar-income'),
+    ratioBarExpense: document.getElementById('ratio-bar-expense'),
+    ratioIncomePct: document.getElementById('ratio-income-pct'),
+    ratioExpensePct: document.getElementById('ratio-expense-pct'),
+    summaryBreakdownSection: document.getElementById('summary-breakdown-section'),
+    summaryBreakdownCount: document.getElementById('summary-breakdown-count'),
+    summaryBreakdownEmpty: document.getElementById('summary-breakdown-empty'),
+    summaryBreakdownList: document.getElementById('summary-breakdown-list'),
 
     // Delete Dialog
     deleteDialog: document.getElementById('delete-dialog'),
@@ -232,12 +255,34 @@
     return Math.round((Number(num) || 0) * 100) / 100;
   }
 
-  function getLocalTodayISO() {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const day = String(now.getDate()).padStart(2, '0');
+  function getDateISOWithOffset(offsetDays = 0) {
+    const d = new Date();
+    d.setDate(d.getDate() - Number(offsetDays || 0));
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
+  }
+
+  function getLocalTodayISO() {
+    return getDateISOWithOffset(0);
+  }
+
+  function updateDateChipsState(targetType) {
+    const dateInput = targetType === 'income' ? el.incomeDate : el.expenseDate;
+    if (!dateInput) return;
+    const currentDate = (dateInput.value || '').trim();
+    const todayISO = getDateISOWithOffset(0);
+    const yesterdayISO = getDateISOWithOffset(1);
+
+    const chips = document.querySelectorAll(`.date-chip[data-for="${targetType}"]`);
+    chips.forEach(chip => {
+      const offset = parseInt(chip.dataset.offset, 10);
+      const chipDate = offset === 1 ? yesterdayISO : todayISO;
+      const isActive = currentDate === chipDate;
+      chip.classList.toggle('active', isActive);
+      chip.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    });
   }
 
   function getLocalMonthISO() {
@@ -294,6 +339,14 @@
     document.querySelectorAll('.btn-action').forEach(btn => {
       btn.disabled = disabled;
     });
+
+    if (el.btnAllocateRemaining) {
+      if (disabled) {
+        el.btnAllocateRemaining.disabled = true;
+      } else {
+        updateBreakdownCalculation();
+      }
+    }
   }
 
   window.addEventListener('online', () => {
@@ -383,6 +436,17 @@
     if (el.breakdownItemsList) el.breakdownItemsList.replaceChildren();
     if (el.incomeEmpty) el.incomeEmpty.classList.remove('hidden');
     if (el.expenseEmpty) el.expenseEmpty.classList.remove('hidden');
+    if (el.incomeSearchEmpty) el.incomeSearchEmpty.classList.add('hidden');
+    if (el.expenseSearchEmpty) el.expenseSearchEmpty.classList.add('hidden');
+
+    // Reset search inputs & highlight state
+    state.incomeSearchQuery = '';
+    state.expenseSearchQuery = '';
+    state.highlightedId = null;
+    if (el.incomeSearch) el.incomeSearch.value = '';
+    if (el.expenseSearch) el.expenseSearch.value = '';
+    if (el.incomeSearchClear) el.incomeSearchClear.classList.add('hidden');
+    if (el.expenseSearchClear) el.expenseSearchClear.classList.add('hidden');
 
     // Reset summary displays safely via textContent
     if (el.sumIncome) el.sumIncome.textContent = '0.00';
@@ -391,6 +455,18 @@
       el.sumProfit.textContent = '+0.00';
       el.sumProfit.className = 'card-summary-value profit-positive';
     }
+    if (el.sumMargin) {
+      el.sumMargin.textContent = '0.0% Margin';
+      el.sumMargin.className = 'summary-margin-pill margin-neutral';
+    }
+    if (el.ratioIncomePct) el.ratioIncomePct.textContent = '0%';
+    if (el.ratioExpensePct) el.ratioExpensePct.textContent = '0%';
+    if (el.ratioBarIncome) el.ratioBarIncome.style.width = '0%';
+    if (el.ratioBarExpense) el.ratioBarExpense.style.width = '0%';
+    if (el.summaryRatioBar) el.summaryRatioBar.setAttribute('aria-valuenow', '0');
+    if (el.summaryBreakdownList) el.summaryBreakdownList.replaceChildren();
+    if (el.summaryBreakdownEmpty) el.summaryBreakdownEmpty.classList.remove('hidden');
+    if (el.summaryBreakdownCount) el.summaryBreakdownCount.textContent = '0 items';
 
     // Reset header & account panel displays
     if (el.headerBrandName) el.headerBrandName.textContent = 'Money Tracker';
@@ -593,6 +669,10 @@
     if (!el.summaryDate.value) el.summaryDate.value = today;
     if (!el.summaryMonth.value) el.summaryMonth.value = getLocalMonthISO();
     if (!el.summaryYear.value) el.summaryYear.value = new Date().getFullYear();
+
+    updateTodayBtnLabel();
+    updateDateChipsState('income');
+    updateDateChipsState('expense');
 
     updateBreakdownCalculation();
     loadAllData();
@@ -1218,204 +1298,489 @@
     }
   }
 
-  // --- Render Income List (Safe textContent) ---
+  // --- Date Grouping & Search Matching Helpers ---
+  function parseISODate(dateStr) {
+    if (!dateStr) return null;
+    const parts = dateStr.split('-');
+    if (parts.length === 3) {
+      const y = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10) - 1;
+      const d = parseInt(parts[2], 10);
+      return new Date(y, m, d);
+    }
+    return new Date(dateStr);
+  }
+
+  function getDateGroupLabel(dateStr) {
+    if (!dateStr || dateStr === 'unknown') return 'Unknown Date';
+    const todayISO = getLocalTodayISO();
+    const yesterdayISO = getDateISOWithOffset(1);
+    if (dateStr === todayISO) {
+      return 'Today';
+    }
+    if (dateStr === yesterdayISO) {
+      return 'Yesterday';
+    }
+    const dateObj = parseISODate(dateStr);
+    if (dateObj && !isNaN(dateObj.getTime())) {
+      return dateObj.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric'
+      });
+    }
+    return dateStr;
+  }
+
+  function matchesIncomeSearch(entry, query) {
+    if (!query) return true;
+    const q = query.toLowerCase().trim();
+    if (!q) return true;
+
+    // 1. Note
+    if (entry.note && entry.note.toLowerCase().includes(q)) {
+      return true;
+    }
+
+    // 2. Date string & formatted group label
+    if (entry.date && entry.date.toLowerCase().includes(q)) {
+      return true;
+    }
+    const label = getDateGroupLabel(entry.date).toLowerCase();
+    if (label.includes(q)) {
+      return true;
+    }
+
+    // 3. Amount (raw & formatted currency)
+    if (entry.amount != null) {
+      if (String(entry.amount).includes(q)) {
+        return true;
+      }
+      const formatted = formatCurrency(entry.amount).toLowerCase();
+      if (formatted.includes(q)) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  function matchesExpenseSearch(entry, query) {
+    if (!query) return true;
+    const q = query.toLowerCase().trim();
+    if (!q) return true;
+
+    // 1. Note (if present)
+    if (entry.note && entry.note.toLowerCase().includes(q)) {
+      return true;
+    }
+
+    // 2. Date string & formatted group label
+    if (entry.date && entry.date.toLowerCase().includes(q)) {
+      return true;
+    }
+    const label = getDateGroupLabel(entry.date).toLowerCase();
+    if (label.includes(q)) {
+      return true;
+    }
+
+    // 3. Amount (raw & formatted currency)
+    if (entry.total_amount != null) {
+      if (String(entry.total_amount).includes(q)) {
+        return true;
+      }
+      const formatted = formatCurrency(entry.total_amount).toLowerCase();
+      if (formatted.includes(q)) {
+        return true;
+      }
+    }
+
+    // 4. Breakdown item labels and amounts
+    const lines = state.expenseItems.filter(i => i.expense_id === entry.id && !i.deleted_at);
+    for (const item of lines) {
+      if (item.label && item.label.toLowerCase().includes(q)) {
+        return true;
+      }
+      if (item.amount != null) {
+        if (String(item.amount).includes(q)) {
+          return true;
+        }
+        const itemFormatted = formatCurrency(item.amount).toLowerCase();
+        if (itemFormatted.includes(q)) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  }
+
+  let highlightTimer = null;
+  function handleHighlightPulse() {
+    if (!state.highlightedId) return;
+
+    clearTimeout(highlightTimer);
+    requestAnimationFrame(() => {
+      const highlightedEl = document.querySelector('.entry-card.is-highlighted');
+      if (highlightedEl) {
+        highlightedEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    });
+
+    highlightTimer = setTimeout(() => {
+      state.highlightedId = null;
+      document.querySelectorAll('.is-highlighted').forEach(c => {
+        c.classList.remove('is-highlighted');
+      });
+    }, 2200);
+  }
+
+  function createIncomeCard(entry) {
+    const card = document.createElement('div');
+    card.className = 'entry-card';
+    card.dataset.id = entry.id;
+
+    if (entry.deleted_at) {
+      card.classList.add('is-deleted');
+    }
+
+    if (state.highlightedId && state.highlightedId === entry.id) {
+      card.classList.add('is-highlighted');
+    }
+
+    // Header row: Date and Amount
+    const header = document.createElement('div');
+    header.className = 'entry-card-header';
+
+    const dateEl = document.createElement('span');
+    dateEl.className = 'entry-date';
+    dateEl.textContent = entry.date;
+    header.appendChild(dateEl);
+
+    const amountEl = document.createElement('span');
+    amountEl.className = 'entry-amount income';
+    amountEl.textContent = formatCurrency(entry.amount);
+    header.appendChild(amountEl);
+
+    card.appendChild(header);
+
+    // Note (if any)
+    if (entry.note) {
+      const noteEl = document.createElement('div');
+      noteEl.className = 'entry-note';
+      noteEl.textContent = entry.note;
+      card.appendChild(noteEl);
+    }
+
+    // Badges
+    const badges = document.createElement('div');
+    badges.className = 'entry-badges';
+
+    if (entry.edited_on_both) {
+      const conflictBadge = document.createElement('span');
+      conflictBadge.className = 'badge badge-conflict';
+      conflictBadge.textContent = 'Edited on both devices';
+      badges.appendChild(conflictBadge);
+    }
+
+    if (entry.deleted_at) {
+      const delBadge = document.createElement('span');
+      delBadge.className = 'badge badge-deleted';
+      delBadge.textContent = 'Deleted ' + formatDisplayTime(entry.deleted_at);
+      badges.appendChild(delBadge);
+    }
+
+    if (badges.childNodes.length > 0) {
+      card.appendChild(badges);
+    }
+
+    // Actions (only for active entries)
+    if (!entry.deleted_at) {
+      const actions = document.createElement('div');
+      actions.className = 'entry-actions';
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'btn-action';
+      editBtn.textContent = 'Edit';
+      editBtn.disabled = state.isOffline;
+      editBtn.addEventListener('click', () => startEditIncome(entry));
+      actions.appendChild(editBtn);
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn-action btn-action-delete';
+      delBtn.textContent = 'Delete';
+      delBtn.disabled = state.isOffline;
+      delBtn.addEventListener('click', () => promptDelete('income', entry));
+      actions.appendChild(delBtn);
+
+      card.appendChild(actions);
+    }
+
+    return card;
+  }
+
+  function createExpenseCard(entry) {
+    const card = document.createElement('div');
+    card.className = 'entry-card';
+    card.dataset.id = entry.id;
+
+    if (entry.deleted_at) {
+      card.classList.add('is-deleted');
+    }
+
+    if (state.highlightedId && state.highlightedId === entry.id) {
+      card.classList.add('is-highlighted');
+    }
+
+    // Header row: Date and Amount
+    const header = document.createElement('div');
+    header.className = 'entry-card-header';
+
+    const dateEl = document.createElement('span');
+    dateEl.className = 'entry-date';
+    dateEl.textContent = entry.date;
+    header.appendChild(dateEl);
+
+    const amountEl = document.createElement('span');
+    amountEl.className = 'entry-amount expense';
+    amountEl.textContent = formatCurrency(entry.total_amount);
+    header.appendChild(amountEl);
+
+    card.appendChild(header);
+
+    // Breakdown Lines Preview (active lines for this expense)
+    const lines = state.expenseItems.filter(i => i.expense_id === entry.id && !i.deleted_at);
+    if (lines.length > 0) {
+      const preview = document.createElement('div');
+      preview.className = 'entry-lines-preview';
+
+      lines.forEach(item => {
+        const itemEl = document.createElement('div');
+        itemEl.className = 'entry-line-item';
+
+        const labelSpan = document.createElement('span');
+        labelSpan.textContent = item.label || 'Item';
+        itemEl.appendChild(labelSpan);
+
+        const amtSpan = document.createElement('span');
+        amtSpan.textContent = formatCurrency(item.amount);
+        itemEl.appendChild(amtSpan);
+
+        preview.appendChild(itemEl);
+      });
+
+      card.appendChild(preview);
+    }
+
+    // Badges
+    const badges = document.createElement('div');
+    badges.className = 'entry-badges';
+
+    if (entry.edited_on_both) {
+      const conflictBadge = document.createElement('span');
+      conflictBadge.className = 'badge badge-conflict';
+      conflictBadge.textContent = 'Edited on both devices';
+      badges.appendChild(conflictBadge);
+    }
+
+    if (entry.deleted_at) {
+      const delBadge = document.createElement('span');
+      delBadge.className = 'badge badge-deleted';
+      delBadge.textContent = 'Deleted ' + formatDisplayTime(entry.deleted_at);
+      badges.appendChild(delBadge);
+    }
+
+    if (badges.childNodes.length > 0) {
+      card.appendChild(badges);
+    }
+
+    // Actions (only for active entries)
+    if (!entry.deleted_at) {
+      const actions = document.createElement('div');
+      actions.className = 'entry-actions';
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'btn-action';
+      editBtn.textContent = 'Edit';
+      editBtn.disabled = state.isOffline;
+      editBtn.addEventListener('click', () => startEditExpense(entry));
+      actions.appendChild(editBtn);
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn-action btn-action-delete';
+      delBtn.textContent = 'Delete';
+      delBtn.disabled = state.isOffline;
+      delBtn.addEventListener('click', () => promptDelete('expense', entry));
+      actions.appendChild(delBtn);
+
+      card.appendChild(actions);
+    }
+
+    return card;
+  }
+
+  // --- Render Income List (Safe textContent with Date Grouping & Search) ---
   function renderIncomeList() {
     el.incomeList.replaceChildren();
-    const entries = state.income;
+    const allEntries = state.income || [];
 
-    if (!entries || entries.length === 0) {
+    if (allEntries.length === 0) {
       el.incomeEmpty.classList.remove('hidden');
+      if (el.incomeSearchEmpty) el.incomeSearchEmpty.classList.add('hidden');
       return;
     }
     el.incomeEmpty.classList.add('hidden');
 
+    const query = (state.incomeSearchQuery || '').trim();
+    const entries = query
+      ? allEntries.filter(entry => matchesIncomeSearch(entry, query))
+      : allEntries;
+
+    if (entries.length === 0) {
+      if (el.incomeSearchEmpty) el.incomeSearchEmpty.classList.remove('hidden');
+      return;
+    }
+    if (el.incomeSearchEmpty) el.incomeSearchEmpty.classList.add('hidden');
+
+    // Group entries by date
+    const groups = new Map();
     entries.forEach(entry => {
-      const card = document.createElement('div');
-      card.className = 'entry-card';
-      if (entry.deleted_at) {
-        card.classList.add('is-deleted');
+      const d = entry.date || 'unknown';
+      if (!groups.has(d)) {
+        groups.set(d, []);
       }
-
-      // Header row: Date and Amount
-      const header = document.createElement('div');
-      header.className = 'entry-card-header';
-
-      const dateEl = document.createElement('span');
-      dateEl.className = 'entry-date';
-      dateEl.textContent = entry.date;
-      header.appendChild(dateEl);
-
-      const amountEl = document.createElement('span');
-      amountEl.className = 'entry-amount income';
-      amountEl.textContent = formatCurrency(entry.amount);
-      header.appendChild(amountEl);
-
-      card.appendChild(header);
-
-      // Note (if any)
-      if (entry.note) {
-        const noteEl = document.createElement('div');
-        noteEl.className = 'entry-note';
-        noteEl.textContent = entry.note;
-        card.appendChild(noteEl);
-      }
-
-      // Badges
-      const badges = document.createElement('div');
-      badges.className = 'entry-badges';
-
-      if (entry.edited_on_both) {
-        const conflictBadge = document.createElement('span');
-        conflictBadge.className = 'badge badge-conflict';
-        conflictBadge.textContent = 'Edited on both devices';
-        badges.appendChild(conflictBadge);
-      }
-
-      if (entry.deleted_at) {
-        const delBadge = document.createElement('span');
-        delBadge.className = 'badge badge-deleted';
-        delBadge.textContent = 'Deleted ' + formatDisplayTime(entry.deleted_at);
-        badges.appendChild(delBadge);
-      }
-
-      if (badges.childNodes.length > 0) {
-        card.appendChild(badges);
-      }
-
-      // Actions (only for active entries)
-      if (!entry.deleted_at) {
-        const actions = document.createElement('div');
-        actions.className = 'entry-actions';
-
-        const editBtn = document.createElement('button');
-        editBtn.type = 'button';
-        editBtn.className = 'btn-action';
-        editBtn.textContent = 'Edit';
-        editBtn.disabled = state.isOffline;
-        editBtn.addEventListener('click', () => startEditIncome(entry));
-        actions.appendChild(editBtn);
-
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.className = 'btn-action btn-action-delete';
-        delBtn.textContent = 'Delete';
-        delBtn.disabled = state.isOffline;
-        delBtn.addEventListener('click', () => promptDelete('income', entry));
-        actions.appendChild(delBtn);
-
-        card.appendChild(actions);
-      }
-
-      el.incomeList.appendChild(card);
+      groups.get(d).push(entry);
     });
+
+    groups.forEach((groupEntries, dateKey) => {
+      const groupEl = document.createElement('div');
+      groupEl.className = 'date-group';
+
+      // Header row for date group
+      const groupHeader = document.createElement('div');
+      groupHeader.className = 'date-group-header';
+
+      const titleEl = document.createElement('h4');
+      titleEl.className = 'date-group-title';
+      titleEl.textContent = getDateGroupLabel(dateKey);
+      groupHeader.appendChild(titleEl);
+
+      const metaEl = document.createElement('div');
+      metaEl.className = 'date-group-meta';
+
+      const countEl = document.createElement('span');
+      countEl.className = 'date-group-count';
+      countEl.textContent = `${groupEntries.length} ${groupEntries.length === 1 ? 'entry' : 'entries'}`;
+      metaEl.appendChild(countEl);
+
+      const activeEntries = groupEntries.filter(i => !i.deleted_at);
+      const totalAmount = activeEntries.reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
+
+      const badgeEl = document.createElement('span');
+      badgeEl.className = 'date-group-badge income tabular-nums';
+      badgeEl.textContent = formatCurrency(totalAmount);
+      metaEl.appendChild(badgeEl);
+
+      groupHeader.appendChild(metaEl);
+      groupEl.appendChild(groupHeader);
+
+      const itemsEl = document.createElement('div');
+      itemsEl.className = 'date-group-items';
+
+      groupEntries.forEach(entry => {
+        const card = createIncomeCard(entry);
+        itemsEl.appendChild(card);
+      });
+
+      groupEl.appendChild(itemsEl);
+      el.incomeList.appendChild(groupEl);
+    });
+
+    handleHighlightPulse();
   }
 
-  // --- Render Expense List (Safe textContent) ---
+  // --- Render Expense List (Safe textContent with Date Grouping & Search) ---
   function renderExpenseList() {
     el.expenseList.replaceChildren();
-    const entries = state.expenses;
+    const allEntries = state.expenses || [];
 
-    if (!entries || entries.length === 0) {
+    if (allEntries.length === 0) {
       el.expenseEmpty.classList.remove('hidden');
+      if (el.expenseSearchEmpty) el.expenseSearchEmpty.classList.add('hidden');
       return;
     }
     el.expenseEmpty.classList.add('hidden');
 
+    const query = (state.expenseSearchQuery || '').trim();
+    const entries = query
+      ? allEntries.filter(entry => matchesExpenseSearch(entry, query))
+      : allEntries;
+
+    if (entries.length === 0) {
+      if (el.expenseSearchEmpty) el.expenseSearchEmpty.classList.remove('hidden');
+      return;
+    }
+    if (el.expenseSearchEmpty) el.expenseSearchEmpty.classList.add('hidden');
+
+    // Group entries by date
+    const groups = new Map();
     entries.forEach(entry => {
-      const card = document.createElement('div');
-      card.className = 'entry-card';
-      if (entry.deleted_at) {
-        card.classList.add('is-deleted');
+      const d = entry.date || 'unknown';
+      if (!groups.has(d)) {
+        groups.set(d, []);
       }
-
-      // Header row: Date and Amount
-      const header = document.createElement('div');
-      header.className = 'entry-card-header';
-
-      const dateEl = document.createElement('span');
-      dateEl.className = 'entry-date';
-      dateEl.textContent = entry.date;
-      header.appendChild(dateEl);
-
-      const amountEl = document.createElement('span');
-      amountEl.className = 'entry-amount expense';
-      amountEl.textContent = formatCurrency(entry.total_amount);
-      header.appendChild(amountEl);
-
-      card.appendChild(header);
-
-      // Breakdown Lines Preview (active lines for this expense)
-      const lines = state.expenseItems.filter(i => i.expense_id === entry.id && !i.deleted_at);
-      if (lines.length > 0) {
-        const preview = document.createElement('div');
-        preview.className = 'entry-lines-preview';
-
-        lines.forEach(item => {
-          const itemEl = document.createElement('div');
-          itemEl.className = 'entry-line-item';
-
-          const labelSpan = document.createElement('span');
-          labelSpan.textContent = item.label || 'Item';
-          itemEl.appendChild(labelSpan);
-
-          const amtSpan = document.createElement('span');
-          amtSpan.textContent = formatCurrency(item.amount);
-          itemEl.appendChild(amtSpan);
-
-          preview.appendChild(itemEl);
-        });
-
-        card.appendChild(preview);
-      }
-
-      // Badges
-      const badges = document.createElement('div');
-      badges.className = 'entry-badges';
-
-      if (entry.edited_on_both) {
-        const conflictBadge = document.createElement('span');
-        conflictBadge.className = 'badge badge-conflict';
-        conflictBadge.textContent = 'Edited on both devices';
-        badges.appendChild(conflictBadge);
-      }
-
-      if (entry.deleted_at) {
-        const delBadge = document.createElement('span');
-        delBadge.className = 'badge badge-deleted';
-        delBadge.textContent = 'Deleted ' + formatDisplayTime(entry.deleted_at);
-        badges.appendChild(delBadge);
-      }
-
-      if (badges.childNodes.length > 0) {
-        card.appendChild(badges);
-      }
-
-      // Actions (only for active entries)
-      if (!entry.deleted_at) {
-        const actions = document.createElement('div');
-        actions.className = 'entry-actions';
-
-        const editBtn = document.createElement('button');
-        editBtn.type = 'button';
-        editBtn.className = 'btn-action';
-        editBtn.textContent = 'Edit';
-        editBtn.disabled = state.isOffline;
-        editBtn.addEventListener('click', () => startEditExpense(entry));
-        actions.appendChild(editBtn);
-
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.className = 'btn-action btn-action-delete';
-        delBtn.textContent = 'Delete';
-        delBtn.disabled = state.isOffline;
-        delBtn.addEventListener('click', () => promptDelete('expense', entry));
-        actions.appendChild(delBtn);
-
-        card.appendChild(actions);
-      }
-
-      el.expenseList.appendChild(card);
+      groups.get(d).push(entry);
     });
+
+    groups.forEach((groupEntries, dateKey) => {
+      const groupEl = document.createElement('div');
+      groupEl.className = 'date-group';
+
+      // Header row for date group
+      const groupHeader = document.createElement('div');
+      groupHeader.className = 'date-group-header';
+
+      const titleEl = document.createElement('h4');
+      titleEl.className = 'date-group-title';
+      titleEl.textContent = getDateGroupLabel(dateKey);
+      groupHeader.appendChild(titleEl);
+
+      const metaEl = document.createElement('div');
+      metaEl.className = 'date-group-meta';
+
+      const countEl = document.createElement('span');
+      countEl.className = 'date-group-count';
+      countEl.textContent = `${groupEntries.length} ${groupEntries.length === 1 ? 'entry' : 'entries'}`;
+      metaEl.appendChild(countEl);
+
+      const activeEntries = groupEntries.filter(i => !i.deleted_at);
+      const totalAmount = activeEntries.reduce((sum, i) => sum + (Number(i.total_amount) || 0), 0);
+
+      const badgeEl = document.createElement('span');
+      badgeEl.className = 'date-group-badge expense tabular-nums';
+      badgeEl.textContent = formatCurrency(totalAmount);
+      metaEl.appendChild(badgeEl);
+
+      groupHeader.appendChild(metaEl);
+      groupEl.appendChild(groupHeader);
+
+      const itemsEl = document.createElement('div');
+      itemsEl.className = 'date-group-items';
+
+      groupEntries.forEach(entry => {
+        const card = createExpenseCard(entry);
+        itemsEl.appendChild(card);
+      });
+
+      groupEl.appendChild(itemsEl);
+      el.expenseList.appendChild(groupEl);
+    });
+
+    handleHighlightPulse();
   }
 
   // --- Add / Edit Income Handling ---
@@ -1429,6 +1794,7 @@
     el.incomeSubmitBtn.querySelector('.btn-text').textContent = 'Save changes';
     el.incomeCancelBtn.classList.remove('hidden');
 
+    updateDateChipsState('income');
     switchScreen('income');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     el.incomeAmount.focus();
@@ -1444,6 +1810,7 @@
     el.incomeDateError.classList.add('hidden');
     el.incomeAmountError.classList.add('hidden');
     el.incomeFormError.classList.add('hidden');
+    updateDateChipsState('income');
   }
 
   el.incomeCancelBtn.addEventListener('click', cancelEditIncome);
@@ -1452,6 +1819,10 @@
     el.incomeDate.addEventListener('input', () => {
       el.incomeDateError.classList.add('hidden');
       el.incomeFormError.classList.add('hidden');
+      updateDateChipsState('income');
+    });
+    el.incomeDate.addEventListener('change', () => {
+      updateDateChipsState('income');
     });
   }
   if (el.incomeAmount) {
@@ -1551,6 +1922,7 @@
           showToast('Income updated successfully.');
         }
 
+        state.highlightedId = editId;
         cancelEditIncome();
       } else {
         // Create mode - Note: do NOT send user_id in inserts
@@ -1576,6 +1948,7 @@
         }
 
         showToast('Income saved.');
+        state.highlightedId = newEntry.id;
         cancelEditIncome();
       }
 
@@ -1687,27 +2060,140 @@
     });
 
     const sumRounded = round2(sum);
+    const remaining = round2(totalRounded - sumRounded);
+
+    el.breakdownHelper.replaceChildren();
 
     if (sumRounded > totalRounded) {
       const diff = round2(sumRounded - totalRounded);
-      el.breakdownHelper.textContent = `Breakdown ${formatCurrency(sumRounded)} of ${formatCurrency(totalRounded)} (exceeds total by ${formatCurrency(diff)})`;
+      const textNode = document.createTextNode(`Breakdown: ${formatCurrency(sumRounded)} of ${formatCurrency(totalRounded)} `);
+      const pill = document.createElement('span');
+      pill.className = 'remaining-pill pill-exceeded';
+      pill.textContent = `(exceeds total by ${formatCurrency(diff)})`;
+      el.breakdownHelper.appendChild(textNode);
+      el.breakdownHelper.appendChild(pill);
       el.breakdownHelper.classList.add('exceeded');
       el.breakdownError.textContent = 'Breakdown sum cannot exceed total expense amount.';
       el.breakdownError.classList.remove('hidden');
+
+      if (el.btnAllocateRemaining) {
+        el.btnAllocateRemaining.disabled = true;
+      }
       return false;
+    }
+
+    el.breakdownHelper.classList.remove('exceeded');
+    el.breakdownError.textContent = '';
+    el.breakdownError.classList.add('hidden');
+
+    if (totalRounded > 0 && remaining > 0) {
+      const textNode = document.createTextNode(`Breakdown: ${formatCurrency(sumRounded)} / ${formatCurrency(totalRounded)} `);
+      const pill = document.createElement('span');
+      pill.className = 'remaining-pill pill-remaining';
+      pill.textContent = `(Remaining: ${formatCurrency(remaining)})`;
+      el.breakdownHelper.appendChild(textNode);
+      el.breakdownHelper.appendChild(pill);
+
+      if (el.btnAllocateRemaining) {
+        el.btnAllocateRemaining.disabled = Boolean(state.isOffline);
+      }
+      return true;
+    } else if (totalRounded > 0 && remaining === 0) {
+      const textNode = document.createTextNode(`Breakdown: ${formatCurrency(totalRounded)} of ${formatCurrency(totalRounded)} `);
+      const pill = document.createElement('span');
+      pill.className = 'remaining-pill pill-allocated';
+      pill.textContent = '(Fully allocated)';
+      el.breakdownHelper.appendChild(textNode);
+      el.breakdownHelper.appendChild(pill);
+
+      if (el.btnAllocateRemaining) {
+        el.btnAllocateRemaining.disabled = true;
+      }
+      return true;
     } else {
-      el.breakdownHelper.textContent = `Breakdown ${formatCurrency(sumRounded)} of ${formatCurrency(totalRounded)}`;
-      el.breakdownHelper.classList.remove('exceeded');
-      el.breakdownError.textContent = '';
-      el.breakdownError.classList.add('hidden');
+      el.breakdownHelper.textContent = `Breakdown: ${formatCurrency(0)} of ${formatCurrency(0)}`;
+
+      if (el.btnAllocateRemaining) {
+        el.btnAllocateRemaining.disabled = true;
+      }
       return true;
     }
   }
+
+  // Auto-allocate Remaining helper button
+  if (el.btnAllocateRemaining) {
+    el.btnAllocateRemaining.addEventListener('click', () => {
+      if (state.isOffline) return;
+      const totalVal = parseFloat(el.expenseTotal.value) || 0;
+      const totalRounded = round2(totalVal);
+      if (totalRounded <= 0) return;
+
+      let sum = 0;
+      const rows = el.breakdownItemsList.querySelectorAll('.breakdown-row');
+      rows.forEach(r => {
+        const amtInput = r.querySelector('.breakdown-amount');
+        const val = parseFloat(amtInput ? amtInput.value : 0) || 0;
+        sum += round2(val);
+      });
+
+      const remaining = round2(totalRounded - sum);
+      if (remaining <= 0) return;
+
+      // Find an empty breakdown line if one exists
+      let targetRow = null;
+      for (const r of rows) {
+        const amtInput = r.querySelector('.breakdown-amount');
+        const val = parseFloat(amtInput ? amtInput.value : 0) || 0;
+        if (val === 0) {
+          targetRow = r;
+          break;
+        }
+      }
+
+      if (targetRow) {
+        const amtInput = targetRow.querySelector('.breakdown-amount');
+        const labelInput = targetRow.querySelector('.breakdown-label');
+        if (amtInput) amtInput.value = remaining.toFixed(2);
+        if (labelInput && !labelInput.value.trim()) {
+          labelInput.focus();
+        } else if (amtInput) {
+          amtInput.focus();
+        }
+      } else {
+        const newRow = createBreakdownRow('', remaining.toFixed(2));
+        el.breakdownItemsList.appendChild(newRow);
+        const labelInput = newRow.querySelector('.breakdown-label');
+        if (labelInput) labelInput.focus();
+      }
+
+      updateBreakdownCalculation();
+    });
+  }
+
+  // Quick Date Pills setup
+  document.querySelectorAll('.date-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const targetType = chip.dataset.for; // 'income' | 'expense'
+      const offset = parseInt(chip.dataset.offset, 10) || 0;
+      const targetDate = getDateISOWithOffset(offset);
+      const dateInput = targetType === 'income' ? el.incomeDate : el.expenseDate;
+      if (dateInput) {
+        dateInput.value = targetDate;
+        dateInput.dispatchEvent(new Event('input', { bubbles: true }));
+        dateInput.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      updateDateChipsState(targetType);
+    });
+  });
 
   if (el.expenseDate) {
     el.expenseDate.addEventListener('input', () => {
       el.expenseDateError.classList.add('hidden');
       el.expenseFormError.classList.add('hidden');
+      updateDateChipsState('expense');
+    });
+    el.expenseDate.addEventListener('change', () => {
+      updateDateChipsState('expense');
     });
   }
 
@@ -1737,6 +2223,7 @@
     el.expenseSubmitBtn.querySelector('.btn-text').textContent = 'Save changes';
     el.expenseCancelBtn.classList.remove('hidden');
 
+    updateDateChipsState('expense');
     updateBreakdownCalculation();
     switchScreen('expense');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1755,6 +2242,7 @@
     el.expenseTotalError.classList.add('hidden');
     el.expenseFormError.classList.add('hidden');
     el.breakdownError.classList.add('hidden');
+    updateDateChipsState('expense');
     updateBreakdownCalculation();
   }
 
@@ -2005,6 +2493,7 @@
         }
 
         showToast('Expense updated successfully.');
+        state.highlightedId = editId;
         cancelEditExpense();
       } else {
         // Create mode - do NOT send user_id in inserts
@@ -2049,6 +2538,7 @@
         }
 
         showToast('Expense saved.');
+        state.highlightedId = expenseId;
         cancelEditExpense();
       }
 
@@ -2240,7 +2730,88 @@
     }
   });
 
-  // --- Summary Calculations ---
+  // --- Summary Calculations & Steppers ---
+  function updateTodayBtnLabel() {
+    if (!el.summaryTodayBtn) return;
+    const period = state.summaryPeriod;
+    if (period === 'daily') {
+      el.summaryTodayBtn.textContent = 'Today';
+    } else if (period === 'monthly') {
+      el.summaryTodayBtn.textContent = 'This Month';
+    } else if (period === 'yearly') {
+      el.summaryTodayBtn.textContent = 'This Year';
+    }
+  }
+
+  function stepDaily(delta) {
+    let val = el.summaryDate.value || getLocalTodayISO();
+    const parts = val.split('-');
+    const y = parseInt(parts[0], 10) || new Date().getFullYear();
+    const m = (parseInt(parts[1], 10) || (new Date().getMonth() + 1)) - 1;
+    const d = parseInt(parts[2], 10) || new Date().getDate();
+    const dateObj = new Date(y, m, d);
+    dateObj.setDate(dateObj.getDate() + delta);
+    const newY = dateObj.getFullYear();
+    const newM = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const newD = String(dateObj.getDate()).padStart(2, '0');
+    el.summaryDate.value = `${newY}-${newM}-${newD}`;
+    calculateSummary();
+  }
+
+  function stepMonthly(delta) {
+    let val = el.summaryMonth.value || getLocalMonthISO();
+    const parts = val.split('-');
+    const y = parseInt(parts[0], 10) || new Date().getFullYear();
+    const m = (parseInt(parts[1], 10) || (new Date().getMonth() + 1)) - 1;
+    const dateObj = new Date(y, m + delta, 1);
+    const newY = dateObj.getFullYear();
+    const newM = String(dateObj.getMonth() + 1).padStart(2, '0');
+    el.summaryMonth.value = `${newY}-${newM}`;
+    calculateSummary();
+  }
+
+  function stepYearly(delta) {
+    let currentYear = parseInt(el.summaryYear.value, 10);
+    if (isNaN(currentYear)) currentYear = new Date().getFullYear();
+    const newYear = currentYear + delta;
+    el.summaryYear.value = newYear;
+    calculateSummary();
+  }
+
+  function jumpToCurrentPeriod() {
+    const period = state.summaryPeriod;
+    if (period === 'daily') {
+      el.summaryDate.value = getLocalTodayISO();
+    } else if (period === 'monthly') {
+      el.summaryMonth.value = getLocalMonthISO();
+    } else if (period === 'yearly') {
+      el.summaryYear.value = new Date().getFullYear();
+    }
+    calculateSummary();
+  }
+
+  if (el.summaryPrevBtn) {
+    el.summaryPrevBtn.addEventListener('click', () => {
+      const period = state.summaryPeriod;
+      if (period === 'daily') stepDaily(-1);
+      else if (period === 'monthly') stepMonthly(-1);
+      else if (period === 'yearly') stepYearly(-1);
+    });
+  }
+
+  if (el.summaryNextBtn) {
+    el.summaryNextBtn.addEventListener('click', () => {
+      const period = state.summaryPeriod;
+      if (period === 'daily') stepDaily(1);
+      else if (period === 'monthly') stepMonthly(1);
+      else if (period === 'yearly') stepYearly(1);
+    });
+  }
+
+  if (el.summaryTodayBtn) {
+    el.summaryTodayBtn.addEventListener('click', jumpToCurrentPeriod);
+  }
+
   el.segmentBtns.forEach(btn => {
     btn.addEventListener('click', () => {
       el.segmentBtns.forEach(b => {
@@ -2256,6 +2827,7 @@
       el.pickerMonthlyWrapper.classList.toggle('hidden', state.summaryPeriod !== 'monthly');
       el.pickerYearlyWrapper.classList.toggle('hidden', state.summaryPeriod !== 'yearly');
 
+      updateTodayBtnLabel();
       calculateSummary();
     });
   });
@@ -2263,6 +2835,130 @@
   el.summaryDate.addEventListener('change', calculateSummary);
   el.summaryMonth.addEventListener('change', calculateSummary);
   el.summaryYear.addEventListener('input', calculateSummary);
+
+  function renderPeriodExpenseBreakdown(activeExpenses, totalExpense) {
+    if (!el.summaryBreakdownList) return;
+
+    if (!activeExpenses || activeExpenses.length === 0 || totalExpense <= 0) {
+      if (el.summaryBreakdownEmpty) el.summaryBreakdownEmpty.classList.remove('hidden');
+      if (el.summaryBreakdownCount) el.summaryBreakdownCount.textContent = '0 items';
+      el.summaryBreakdownList.replaceChildren();
+      return;
+    }
+
+    // Group items by label (case-insensitive sum)
+    const groupMap = new Map();
+
+    function addItem(rawLabel, amount) {
+      const amt = Number(amount) || 0;
+      if (amt <= 0) return;
+      const cleanLabel = (rawLabel || '').trim();
+      const displayLabel = cleanLabel || 'Uncategorized Expenses';
+      const key = displayLabel.toLowerCase();
+
+      if (groupMap.has(key)) {
+        const existing = groupMap.get(key);
+        existing.amount += amt;
+      } else {
+        groupMap.set(key, {
+          label: displayLabel,
+          amount: amt
+        });
+      }
+    }
+
+    for (const exp of activeExpenses) {
+      const expenseTotal = Number(exp.total_amount) || 0;
+      const lines = state.expenseItems.filter(i => i.expense_id === exp.id && !i.deleted_at);
+
+      if (lines.length > 0) {
+        let linesSum = 0;
+        for (const line of lines) {
+          const lineAmt = Number(line.amount) || 0;
+          linesSum += lineAmt;
+          addItem(line.label, lineAmt);
+        }
+        const remainder = round2(expenseTotal - linesSum);
+        if (remainder > 0.005) {
+          addItem('Uncategorized Expenses', remainder);
+        }
+      } else {
+        if (expenseTotal > 0) {
+          addItem('Uncategorized Expenses', expenseTotal);
+        }
+      }
+    }
+
+    const items = Array.from(groupMap.values()).map(item => ({
+      label: item.label,
+      amount: round2(item.amount)
+    }));
+
+    // Sort by amount descending
+    items.sort((a, b) => b.amount - a.amount);
+
+    if (items.length === 0) {
+      if (el.summaryBreakdownEmpty) el.summaryBreakdownEmpty.classList.remove('hidden');
+      if (el.summaryBreakdownCount) el.summaryBreakdownCount.textContent = '0 items';
+      el.summaryBreakdownList.replaceChildren();
+      return;
+    }
+
+    if (el.summaryBreakdownEmpty) el.summaryBreakdownEmpty.classList.add('hidden');
+    if (el.summaryBreakdownCount) {
+      el.summaryBreakdownCount.textContent = items.length === 1 ? '1 item' : `${items.length} items`;
+    }
+
+    const fragment = document.createDocumentFragment();
+
+    items.forEach(item => {
+      const pct = totalExpense > 0 ? (item.amount / totalExpense) * 100 : 0;
+      const pctFormatted = pct.toFixed(1);
+
+      const row = document.createElement('div');
+      row.className = 'breakdown-stat-row';
+
+      const info = document.createElement('div');
+      info.className = 'breakdown-stat-info';
+
+      const labelSpan = document.createElement('span');
+      labelSpan.className = 'breakdown-stat-label';
+      labelSpan.textContent = item.label;
+
+      const valuesDiv = document.createElement('div');
+      valuesDiv.className = 'breakdown-stat-values';
+
+      const amountSpan = document.createElement('span');
+      amountSpan.className = 'breakdown-stat-amount';
+      amountSpan.textContent = formatCurrency(item.amount);
+
+      const pctSpan = document.createElement('span');
+      pctSpan.className = 'breakdown-stat-pct';
+      pctSpan.textContent = `${pctFormatted}%`;
+
+      valuesDiv.appendChild(amountSpan);
+      valuesDiv.appendChild(pctSpan);
+
+      info.appendChild(labelSpan);
+      info.appendChild(valuesDiv);
+
+      const track = document.createElement('div');
+      track.className = 'breakdown-stat-bar-track';
+
+      const fill = document.createElement('div');
+      fill.className = 'stat-bar-fill breakdown-bar-fill';
+      fill.style.width = `${Math.min(100, Math.max(0, pct))}%`;
+
+      track.appendChild(fill);
+
+      row.appendChild(info);
+      row.appendChild(track);
+
+      fragment.appendChild(row);
+    });
+
+    el.summaryBreakdownList.replaceChildren(fragment);
+  }
 
   function calculateSummary() {
     const period = state.summaryPeriod;
@@ -2305,6 +3001,121 @@
     } else {
       el.sumProfit.className = 'card-summary-value profit-negative';
     }
+
+    // Profit Margin Indicator
+    if (el.sumMargin) {
+      if (totalIncome > 0) {
+        const margin = Math.round((netProfit / totalIncome) * 1000) / 10;
+        if (margin > 0) {
+          el.sumMargin.textContent = `+${margin.toFixed(1)}% Margin`;
+          el.sumMargin.className = 'summary-margin-pill margin-positive';
+        } else if (margin < 0) {
+          el.sumMargin.textContent = `${margin.toFixed(1)}% Deficit`;
+          el.sumMargin.className = 'summary-margin-pill margin-negative';
+        } else {
+          el.sumMargin.textContent = '0.0% Margin';
+          el.sumMargin.className = 'summary-margin-pill margin-neutral';
+        }
+      } else if (totalExpense > 0) {
+        el.sumMargin.textContent = 'Deficit';
+        el.sumMargin.className = 'summary-margin-pill margin-negative';
+      } else {
+        el.sumMargin.textContent = '0.0% Margin';
+        el.sumMargin.className = 'summary-margin-pill margin-neutral';
+      }
+    }
+
+    // Ratio Visual Bar
+    const totalFlow = totalIncome + totalExpense;
+    let incomePct = 0;
+    let expensePct = 0;
+
+    if (totalFlow > 0) {
+      incomePct = Math.round((totalIncome / totalFlow) * 100);
+      expensePct = 100 - incomePct;
+    }
+
+    if (el.ratioIncomePct) el.ratioIncomePct.textContent = `${incomePct}%`;
+    if (el.ratioExpensePct) el.ratioExpensePct.textContent = `${expensePct}%`;
+    if (el.ratioBarIncome) el.ratioBarIncome.style.width = `${incomePct}%`;
+    if (el.ratioBarExpense) el.ratioBarExpense.style.width = `${expensePct}%`;
+    if (el.summaryRatioBar) {
+      el.summaryRatioBar.setAttribute('aria-valuenow', String(incomePct));
+    }
+
+    // Period Itemized Breakdown Section
+    renderPeriodExpenseBreakdown(activeExpenses, totalExpense);
+  }
+
+  // --- Search / Filter Event Listeners ---
+  if (el.incomeSearch) {
+    el.incomeSearch.addEventListener('input', () => {
+      state.incomeSearchQuery = el.incomeSearch.value;
+      if (el.incomeSearchClear) {
+        el.incomeSearchClear.classList.toggle('hidden', !state.incomeSearchQuery);
+      }
+      renderIncomeList();
+    });
+
+    el.incomeSearch.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        el.incomeSearch.blur();
+      }
+      if (e.key === 'Escape') {
+        el.incomeSearch.value = '';
+        state.incomeSearchQuery = '';
+        if (el.incomeSearchClear) el.incomeSearchClear.classList.add('hidden');
+        renderIncomeList();
+      }
+    });
+  }
+
+  if (el.incomeSearchClear) {
+    el.incomeSearchClear.addEventListener('click', () => {
+      if (el.incomeSearch) {
+        el.incomeSearch.value = '';
+        el.incomeSearch.focus();
+      }
+      state.incomeSearchQuery = '';
+      el.incomeSearchClear.classList.add('hidden');
+      renderIncomeList();
+    });
+  }
+
+  if (el.expenseSearch) {
+    el.expenseSearch.addEventListener('input', () => {
+      state.expenseSearchQuery = el.expenseSearch.value;
+      if (el.expenseSearchClear) {
+        el.expenseSearchClear.classList.toggle('hidden', !state.expenseSearchQuery);
+      }
+      renderExpenseList();
+    });
+
+    el.expenseSearch.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        el.expenseSearch.blur();
+      }
+      if (e.key === 'Escape') {
+        el.expenseSearch.value = '';
+        state.expenseSearchQuery = '';
+        if (el.expenseSearchClear) el.expenseSearchClear.classList.add('hidden');
+        renderExpenseList();
+      }
+    });
+  }
+
+  if (el.expenseSearchClear) {
+    el.expenseSearchClear.addEventListener('click', () => {
+      if (el.expenseSearch) {
+        el.expenseSearch.value = '';
+        el.expenseSearch.focus();
+      }
+      state.expenseSearchQuery = '';
+      el.expenseSearchClear.classList.add('hidden');
+      renderExpenseList();
+    });
   }
 
   // --- Initial Setup on DOM Ready ---

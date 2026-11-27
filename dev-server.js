@@ -10,6 +10,8 @@ const MIME_TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.manifest': 'application/manifest+json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
@@ -48,7 +50,10 @@ const server = http.createServer((req, res) => {
     }
 
     const ext = path.extname(safePath).toLowerCase();
-    const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+    let contentType = MIME_TYPES[ext] || 'application/octet-stream';
+    if (path.basename(safePath).toLowerCase() === 'manifest.json') {
+      contentType = 'application/manifest+json; charset=utf-8';
+    }
 
     res.writeHead(200, {
       'Content-Type': contentType,
