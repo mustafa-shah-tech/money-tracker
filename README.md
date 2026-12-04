@@ -18,23 +18,18 @@ A multi-user, online-only phone page for Khaata (your simple account book), buil
 ```text
 money-tracker/
 ├── index.html              # Main app entry point
+├── 404.html                # Custom 404 page
 ├── manifest.json           # PWA manifest
 ├── config.js               # Supabase URL & public publishable key
 ├── dev-server.js           # Local Node static dev server
-├── favicon.ico             # Root browser favicon fallback
-├── apple-touch-icon.png    # Root iOS touch icon fallback
 ├── css/
 │   └── style.css           # Design tokens, light/dark theme, mobile styles
 ├── js/
-│   └── app.js              # Multi-user auth, CRUD, search & summary logic
+│   ├── app.js              # Multi-user auth, CRUD, search & summary logic
+│   └── footer-year.js      # Auto-updating copyright year
 ├── pages/
 │   ├── privacy.html        # Privacy Policy
 │   └── terms.html          # Terms of Service
-├── assets/
-│   └── icons/              # SVG & PNG app icons
-├── scripts/
-│   ├── generate-icons.js   # Icon rasterizer & SVG generator
-│   └── generate-icons.html # Browser icon preview/export tool
 └── vendor/
     └── supabase.js         # Vendored Supabase JS client
 ```
