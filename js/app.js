@@ -1,4 +1,4 @@
-// Lab Money Tracker - Phone Page
+// Khaata - Phone Page
 // Multi-User Supabase Client (Static / GitHub Pages compatible)
 
 (function () {
@@ -469,7 +469,7 @@
     if (el.summaryBreakdownCount) el.summaryBreakdownCount.textContent = '0 items';
 
     // Reset header & account panel displays
-    if (el.headerBrandName) el.headerBrandName.textContent = 'Money Tracker';
+    if (el.headerBrandName) el.headerBrandName.textContent = 'Khaata';
     if (el.accountBtnLabel) el.accountBtnLabel.textContent = 'Account';
     if (el.accountEmailDisplay) el.accountEmailDisplay.textContent = '';
     if (el.accountBusinessDisplay) el.accountBusinessDisplay.textContent = '';
@@ -679,7 +679,7 @@
   }
 
   function updateHeaderAndAccountInfo() {
-    const bizName = (state.profile && state.profile.business_name) || 'Money Tracker';
+    const bizName = (state.profile && state.profile.business_name) || 'Khaata';
     const email = (state.user && state.user.email) || '';
 
     // Render safely with textContent

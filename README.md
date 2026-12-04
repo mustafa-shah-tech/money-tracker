@@ -1,6 +1,6 @@
-# Lab Money Tracker - Phone Page
+# Khaata - Phone Page
 
-A multi-user, online-only phone page for the Lab Money Tracker, built with plain HTML, CSS, and JavaScript. Designed to run directly in mobile browsers and hostable on GitHub Pages.
+A multi-user, online-only phone page for Khaata (your simple account book), built with plain HTML, CSS, and JavaScript. Designed to run directly in mobile browsers and hostable on GitHub Pages.
 
 ## Features
 

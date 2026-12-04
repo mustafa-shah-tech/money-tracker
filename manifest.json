@@ -1,7 +1,7 @@
 {
-  "name": "Lab Money Tracker",
-  "short_name": "MoneyTracker",
-  "description": "Multi-user financial management and money tracking for laboratories and clinics",
+  "name": "Khaata",
+  "short_name": "Khaata",
+  "description": "Your simple account book for tracking daily income, expenses, and summaries",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
